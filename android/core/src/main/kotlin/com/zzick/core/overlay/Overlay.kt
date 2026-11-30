@@ -44,20 +44,32 @@ data class OverlayInfo(
     val showDate: Boolean = false, // 원본을 찍은 날짜
     val grade: Grade? = null,
     val corner: Corner = Corner.BOTTOM_LEFT,
+    val gradeText: String = "", // 색 대신 문구로 된 난이도(예: U-15-9, 사용자 요청). grade와 함께 쓰지 않는다
 ) {
-    /** 표시할 한 줄("❤️ 더클라임 강남 · 2026.10.11"). 표시할 게 없으면 null. */
+    /** 표시할 한 줄("❤️ 더클라임 강남 · 2026.10.11", "U-15-9 · 더클라임 강남"). 표시할 게 없으면 null. */
     fun text(captureDate: LocalDate?): String? =
         listOfNotNull(grade?.emoji, words(captureDate)).joinToString(" ").ifEmpty { null }
 
-    /** 하트를 뺀 글자 부분("더클라임 강남 · 2026.10.11"). 없으면 null. */
+    /** 하트를 뺀 글자 부분("더클라임 강남 · 2026.10.11"). 문구 난이도는 맨 앞에. 없으면 null. */
     fun words(captureDate: LocalDate?): String? = listOfNotNull(
+        gradeText.trim().take(MAX_GRADE).ifEmpty { null },
         gym.trim().take(MAX_GYM).ifEmpty { null },
         captureDate?.takeIf { showDate }?.format(DATE),
     ).joinToString(" · ").ifEmpty { null }
 
+    /** 색 난이도를 고르면 문구 난이도는 지운다(둘 중 하나만). */
+    fun withGrade(g: Grade?) = copy(grade = g, gradeText = if (g != null) "" else gradeText)
+
+    /** 문구 난이도를 쓰면 색 난이도는 지운다. */
+    fun withGradeText(t: String) = copy(gradeText = t.take(MAX_GRADE), grade = if (t.isNotBlank()) null else grade)
+
+    /** 파일명에 붙일 난이도: 색은 영문 색 이름(purple), 문구는 그대로. 없으면 null. */
+    val gradeTag: String? get() = grade?.name?.lowercase(java.util.Locale.ROOT) ?: gradeText.trim().take(MAX_GRADE).ifEmpty { null }
+
     companion object {
         /** 구석에 한 줄로 들어가게 */
         const val MAX_GYM = 20
+        const val MAX_GRADE = 12
         private val DATE = DateTimeFormatter.ofPattern("yyyy.MM.dd")
     }
 }

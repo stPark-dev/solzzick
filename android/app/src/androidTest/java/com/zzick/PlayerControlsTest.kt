@@ -49,6 +49,15 @@ class PlayerControlsTest {
         assertEquals(Grade.BLUE, info.grade)
         compose.onNodeWithText("💙").performClick() // 다시 누르면 해제
         assertEquals(null, info.grade)
+        // 사용자 요청: 색 대신 문구로 된 난이도 — 둘 중 하나만
+        compose.onNodeWithText("💙").performClick()
+        compose.onNodeWithTag("gradeText").performTextInput("U-15-9")
+        assertEquals("U-15-9", info.gradeText)
+        assertEquals(null, info.grade)
+        compose.onNodeWithText("💙").performClick()
+        assertEquals(Grade.BLUE, info.grade)
+        assertEquals("", info.gradeText)
+        compose.onNodeWithText("💙").performClick()
         compose.onNodeWithTag("gym").performTextInput("더클라임")
         assertEquals("더클라임", info.gym)
         compose.onNodeWithTag("date").assertIsOff().performClick()

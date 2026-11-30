@@ -25,7 +25,7 @@ sealed interface Work {
 data class BatchJob(val id: Int, val createdAtMs: Long, val name: String?, val common: EditSettings)
 
 /** 작업 목록에 보일 작업 영상들의 난이도 색·암장 이름(겹치지 않게, 영상 순서대로). */
-data class JobBadges(val grades: List<Grade>, val gyms: List<String>)
+data class JobBadges(val grades: List<Grade>, val gyms: List<String>, val gradeTexts: List<String> = emptyList())
 
 /** @param A 분석 결과 타입(앱의 Analysis). core는 내용을 모른다. */
 data class BatchItem<A>(
@@ -155,6 +155,7 @@ data class BatchQueue<A>(
         return JobBadges(
             grades = overlays.mapNotNull { it.grade }.distinct(),
             gyms = overlays.mapNotNull { it.gym.trim().ifEmpty { null } }.distinct(),
+            gradeTexts = overlays.mapNotNull { it.gradeText.trim().ifEmpty { null } }.distinct(),
         )
     }
 

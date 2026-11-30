@@ -2,6 +2,7 @@ package com.zzick.core
 
 import com.zzick.core.overlay.CaptureDate
 import com.zzick.core.overlay.Grade
+import com.zzick.core.overlay.OverlayInfo
 import com.zzick.core.store.OutputName
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -35,8 +36,30 @@ class OutputNameTest {
 
     /** 사용자 요청: 난이도를 고르면 파일명에 영문 색 이름을 붙인다(pink, purple, yellow …). */
     @Test fun gradeColorIsAppended() =
-        assertEquals("solzzick_20260525_093059_purple.mp4", OutputName.forSource(null, "20260525_093059.mp4", now, Grade.PURPLE))
+        assertEquals("solzzick_20260525_093059_purple.mp4", OutputName.forSource(null, "20260525_093059.mp4", now, OverlayInfo(grade = Grade.PURPLE).gradeTag))
 
     @Test fun everyGradeHasAPlainLowercaseName() =
-        Grade.entries.forEach { g -> assertTrue("$g", OutputName.forSource(null, null, now, g).matches(Regex("""solzzick_\d{8}_\d{6}_[a-z]+\.mp4"""))) }
+        Grade.entries.forEach { g -> assertTrue("$g", OutputName.forSource(null, null, now, OverlayInfo(grade = g).gradeTag).matches(Regex("""solzzick_\d{8}_\d{6}_[a-z]+\.mp4"""))) }
+
+    /** 사용자 요청: 문구로 된 난이도는 그 문구 그대로 파일명에. */
+    @Test fun textGradeIsAppendedAsTyped() =
+        assertEquals("solzzick_20260525_093059_U-15-9.mp4", OutputName.forSource(null, "20260525_093059.mp4", now, OverlayInfo(gradeText = " U-15-9 ").gradeTag))
+
+    /** 파일명에 쓸 수 없는 글자와 공백만 '-'로. */
+    @Test fun unsafeCharactersInTextGradeAreReplaced() =
+        assertEquals("solzzick_20260525_093059_V4-5-상.mp4", OutputName.forSource(null, "20260525_093059.mp4", now, "V4/5 :상"))
+
+    @Test fun textGradeOfOnlyUnsafeCharactersAddsNothing() =
+        assertEquals("solzzick_20260525_093059.mp4", OutputName.forSource(null, "20260525_093059.mp4", now, " / "))
+
+    /** 리뷰에서 찾음: 전각·줄바꿈 없는 공백과 제어 문자도 '-'로, 연달아 나오면 하나로. */
+    @Test fun otherSpacesAreReplacedAndDashesCollapse() {
+        assertEquals("solzzick_20260525_093059_U-15.mp4", OutputName.forSource(null, "20260525_093059.mp4", now, "U\u300015"))
+        assertEquals("solzzick_20260525_093059_A-B.mp4", OutputName.forSource(null, "20260525_093059.mp4", now, "A - B\u00A0"))
+        assertEquals("solzzick_20260525_093059_A-B.mp4", OutputName.forSource(null, "20260525_093059.mp4", now, "A\u0007B"))
+    }
+
+    /** 리뷰에서 찾음: 영상에 새기는 길이와 같게 잘라 붙인다. */
+    @Test fun textGradeInFileNameIsCappedLikeTheOverlay() =
+        assertEquals("A".repeat(OverlayInfo.MAX_GRADE), OverlayInfo(gradeText = "A".repeat(30)).gradeTag)
 }

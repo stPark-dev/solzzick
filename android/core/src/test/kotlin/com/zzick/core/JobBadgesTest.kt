@@ -31,4 +31,15 @@ class JobBadgesTest {
         assertEquals(emptyList<String>(), first.gyms)
         assertEquals(listOf(Grade.RED), q.badgesOf(q.jobs[1].id).grades)
     }
+
+    @Test
+    fun textGradesAreCollectedToo() {
+        var q = BatchQueue<String>().add(listOf("a", "b", "c"), common = EditSettings(overlay = OverlayInfo(gradeText = "U-15-9")))
+        val (_, b, c) = q.items.map { it.id }
+        q = q.withItemSettings(b, EditSettings(overlay = OverlayInfo(gradeText = " U-15-9 ")))
+        q = q.withItemSettings(c, s(Grade.RED, ""))
+        val badges = q.badgesOf(q.jobs[0].id)
+        assertEquals(listOf("U-15-9"), badges.gradeTexts)
+        assertEquals(listOf(Grade.RED), badges.grades)
+    }
 }

@@ -61,6 +61,34 @@ class OverlayTest {
         assertEquals(q.items, back.items)
     }
 
+    /** 사용자 요청: 색 대신 문구로 된 난이도(예: U-15-9). 하트 자리에 글자로 들어간다. */
+    @Test
+    fun textGradeTakesTheHeartsPlace() {
+        assertEquals("U-15-9 · 더클라임 · 2026.10.11", OverlayInfo(gym = "더클라임", showDate = true, gradeText = " U-15-9 ").text(day))
+        assertEquals("U-15-9", OverlayInfo(gradeText = "U-15-9").text(null))
+        assertEquals("영상에는 글자로 새긴다", "U-15-9 · 더클라임", OverlayInfo(gym = "더클라임", gradeText = "U-15-9").words(null))
+        assertNull("공백만", OverlayInfo(gradeText = "  ").text(null))
+    }
+
+    @Test
+    fun colourAndTextGradeReplaceEachOther() {
+        val typed = OverlayInfo(grade = Grade.RED).withGradeText("U-15-9")
+        assertEquals(null, typed.grade)
+        assertEquals("U-15-9", typed.gradeText)
+        val picked = typed.withGrade(Grade.BLUE)
+        assertEquals(Grade.BLUE, picked.grade)
+        assertEquals("", picked.gradeText)
+        assertEquals(OverlayInfo.MAX_GRADE, OverlayInfo().withGradeText("가".repeat(40)).gradeText.length)
+    }
+
+    @Test
+    fun textGradeSurvivesBatchListSaveAndRestore() {
+        val o = OverlayInfo(gym = "더클라임", gradeText = "U-15-9", corner = Corner.TOP_LEFT)
+        val q = BatchQueue<String>().add(listOf("content://a")).let { it.withCommon(it.jobs[0].id, EditSettings(overlay = o)) }
+        val bytes = ByteArrayOutputStream().also { BatchQueueCodec.write(q, it) }.toByteArray()
+        assertEquals(o, BatchQueueCodec.read<String>(ByteArrayInputStream(bytes))!!.jobs[0].common.overlay)
+    }
+
     /** 0.3.3이 저장한 목록(표시 설정 없음)도 그대로 읽힌다. */
     @Test
     fun listSavedByPreviousVersionStillLoads() {

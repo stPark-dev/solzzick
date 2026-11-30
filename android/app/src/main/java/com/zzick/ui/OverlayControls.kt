@@ -46,7 +46,7 @@ import com.zzick.core.overlay.OverlayInfo
 @Composable
 fun OverlaySection(info: OverlayInfo, onChange: (OverlayInfo) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
-    val shown = listOfNotNull(info.grade?.emoji, info.gym.trim().ifEmpty { null }, "날짜".takeIf { info.showDate })
+    val shown = listOfNotNull(info.grade?.emoji, info.gradeText.trim().ifEmpty { null }, info.gym.trim().ifEmpty { null }, "날짜".takeIf { info.showDate })
     // 기본(왼쪽 아래)이 아닌 구석이면 요약에도
     val summary = (shown + listOfNotNull(info.corner.label.takeIf { shown.isNotEmpty() && info.corner != Corner.BOTTOM_LEFT }))
         .joinToString(" · ").ifEmpty { "없음" }
@@ -59,14 +59,14 @@ fun OverlaySection(info: OverlayInfo, onChange: (OverlayInfo) -> Unit) {
         ModalBottomSheet(onDismissRequest = { open = false }, containerColor = Brand.Cream) {
             Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("영상 구석에 표시", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text("모두 선택 사항이에요. 하트를 다시 누르면 빠집니다.", style = MaterialTheme.typography.bodySmall, color = Brand.InkSoft)
+                Text("모두 선택 사항이에요. 하트를 다시 누르면 빠집니다. 색 대신 난이도를 글자로 적어도 돼요.", style = MaterialTheme.typography.bodySmall, color = Brand.InkSoft)
                 OverlayControls(info, onChange)
             }
         }
     }
 }
 
-/** 난이도(색깔 하트, 다시 누르면 해제)·암장 이름·촬영 날짜. 모두 선택 사항. */
+/** 난이도(색깔 하트, 다시 누르면 해제 — 또는 문구)·암장 이름·촬영 날짜. 모두 선택 사항. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun OverlayControls(info: OverlayInfo, onChange: (OverlayInfo) -> Unit) {
@@ -78,11 +78,19 @@ fun OverlayControls(info: OverlayInfo, onChange: (OverlayInfo) -> Unit) {
                     Modifier.size(38.dp)
                         .background(if (selected) Brand.Peach else Color.White.copy(alpha = 0.7f), CircleShape)
                         .border(if (selected) 2.dp else 0.dp, if (selected) Brand.Orange else Color.Transparent, CircleShape)
-                        .clickable { onChange(info.copy(grade = if (selected) null else g)) },
+                        .clickable { onChange(info.withGrade(if (selected) null else g)) },
                     contentAlignment = Alignment.Center,
                 ) { Text(g.emoji, fontSize = 20.sp) }
             }
         }
+        // 색 대신 문구로 된 난이도(사용자 요청, 예: U-15-9) — 쓰면 하트는 빠진다
+        OutlinedTextField(
+            value = info.gradeText,
+            onValueChange = { onChange(info.withGradeText(it)) },
+            label = { Text("난이도 글자로 (예: U-15-9)") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().testTag("gradeText"),
+        )
         OutlinedTextField(
             value = info.gym,
             onValueChange = { onChange(info.copy(gym = it.take(OverlayInfo.MAX_GYM))) },

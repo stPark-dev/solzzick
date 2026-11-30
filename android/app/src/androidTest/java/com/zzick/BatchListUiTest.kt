@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -149,5 +150,23 @@ class BatchListUiTest {
         compose.onNodeWithText("클라임 B").assertExists()
         compose.onNodeWithContentDescription("난이도 노랑").assertExists()
         compose.onNodeWithContentDescription("난이도 분홍").assertExists()
+    }
+
+    /** 사용자 요청: 색 대신 문구로 된 난이도(U-15-9)도 작업 카드와 영상 줄에 보인다. */
+    private fun textGradeQueue() =
+        BatchQueue<Analysis>().add(listOf("file:///a.mp4"), common = EditSettings(overlay = OverlayInfo(gym = "클라임 A", gradeText = "U-15-9")))
+
+    @Test
+    fun textGradeIsShownInJobCard() {
+        compose.setContent { JobList(textGradeQueue(), JobRecorder()) }
+        compose.onNodeWithText("U-15-9 · 클라임 A").assertExists()
+    }
+
+    @Test
+    fun textGradeIsShownInVideoRow() {
+        val q = textGradeQueue()
+        compose.setContent { BatchList(q, q.jobs[0].id, Recorder()) }
+        // 공통 설정의 '영상에 표시' 요약 + 영상 줄
+        compose.onAllNodesWithText("U-15-9 · 클라임 A").assertCountEquals(2)
     }
 }

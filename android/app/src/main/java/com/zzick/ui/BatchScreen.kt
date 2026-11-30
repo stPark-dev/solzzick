@@ -137,10 +137,11 @@ private fun stageColor(stage: Stage): Color = when (stage) {
     else -> Brand.InkSoft
 }
 
-/** 영상에 넣을 난이도 색(동그라미)·암장 이름 한 줄(사용자 요청). 둘 다 없으면 그리지 않는다. */
+/** 영상에 넣을 난이도 색(동그라미)·문구 난이도·암장 이름 한 줄(사용자 요청). 모두 없으면 그리지 않는다. */
 @Composable
-private fun GradeGymLine(grades: List<Grade>, gyms: List<String>) {
-    if (grades.isEmpty() && gyms.isEmpty()) return
+private fun GradeGymLine(grades: List<Grade>, gradeTexts: List<String>, gyms: List<String>) {
+    val words = gradeTexts + gyms
+    if (grades.isEmpty() && words.isEmpty()) return
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         for (g in grades) {
             Spacer(
@@ -148,9 +149,9 @@ private fun GradeGymLine(grades: List<Grade>, gyms: List<String>) {
                     .semantics { contentDescription = "난이도 ${g.label}" },
             )
         }
-        if (gyms.isNotEmpty()) {
+        if (words.isNotEmpty()) {
             Text(
-                gyms.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = Brand.InkSoft, maxLines = 1,
+                words.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = Brand.InkSoft, maxLines = 1,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = if (grades.isEmpty()) 0.dp else 2.dp),
             )
         }
@@ -192,7 +193,7 @@ fun JobList(q: BatchQueue<Analysis>, actions: JobActions) {
                                 Text(jobTitle(job.copy(name = null)), style = MaterialTheme.typography.bodySmall, color = Brand.InkSoft)
                             }
                             Text(jobSummary(jobItems), style = MaterialTheme.typography.bodySmall, color = Brand.InkSoft)
-                            q.badgesOf(job.id).let { GradeGymLine(it.grades, it.gyms) }
+                            q.badgesOf(job.id).let { GradeGymLine(it.grades, it.gradeTexts, it.gyms) }
                         }
                         TextButton(onClick = { renamingId = job.id }) { Text("이름", color = Brand.HoldBlue) }
                         TextButton(onClick = { removingId = job.id }) { Text("삭제", color = Brand.InkSoft) }
@@ -259,7 +260,7 @@ fun BatchList(q: BatchQueue<Analysis>, jobId: Int, actions: BatchActions) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                q.settingsFor(item.id).overlay.let { GradeGymLine(listOfNotNull(it.grade), listOfNotNull(it.gym.trim().ifEmpty { null })) }
+                                q.settingsFor(item.id).overlay.let { GradeGymLine(listOfNotNull(it.grade), listOfNotNull(it.gradeText.trim().ifEmpty { null }), listOfNotNull(it.gym.trim().ifEmpty { null })) }
                                 val eta = rememberEtaLabel(item.id to item.stage, item.progress)
                                 StatusPill(statusText(item, q.aheadOf(item.id), eta), color)
                             }

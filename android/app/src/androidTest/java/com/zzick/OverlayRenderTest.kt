@@ -41,8 +41,17 @@ class OverlayRenderTest {
     fun remembersGymDateAndCornerButNotGrade() {
         OverlayPrefs(ctx).save(OverlayInfo(gym = "더클라임", showDate = true, grade = Grade.RED, corner = Corner.TOP_RIGHT))
         assertEquals(OverlayInfo(gym = "더클라임", showDate = true, corner = Corner.TOP_RIGHT), OverlayPrefs(ctx).load())
+        OverlayPrefs(ctx).save(OverlayInfo(gradeText = "U-15-9"))
+        assertEquals("문구 난이도도 기억하지 않는다", "", OverlayPrefs(ctx).load().gradeText)
         OverlayPrefs(ctx).save(OverlayInfo())
         assertEquals(Corner.BOTTOM_LEFT, OverlayPrefs(ctx).load().corner)
+    }
+
+    /** 사용자 요청: 문구로 된 난이도는 그 문구 그대로 결과 파일명에(실제 앱이 이름을 짓는 경로). */
+    @Test
+    fun textGradeGoesIntoTheOutputFileName() {
+        assertEquals("solzzick_20260927_113733_U-15-9.mp4", pipeline.outputName(src, OverlayInfo(gradeText = "U-15-9").gradeTag))
+        assertEquals("solzzick_20260927_113733_purple.mp4", pipeline.outputName(src, OverlayInfo(grade = Grade.PURPLE).gradeTag))
     }
 
     /** 사용자 요청: 고른 구석에만 그린다(네 구석 모두). */
