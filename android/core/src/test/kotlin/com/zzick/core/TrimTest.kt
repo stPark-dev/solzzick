@@ -1,50 +1,106 @@
 package com.zzick.core
 
 import com.zzick.core.render.FrameIndexMap
-import com.zzick.core.tracking.Fuse.BOX
 import com.zzick.core.tracking.Fuse.HOLD
 import com.zzick.core.tracking.Fuse.INTERP
 import com.zzick.core.tracking.Fuse.POSE
 import com.zzick.core.trim.Trim
 import com.zzick.core.trim.TrimWindow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
+
+private const val SIZE = 1000.0
 
 class TrimTest {
     private val fps = 30.0
     private fun pts(n: Int) = LongArray(n) { (it * 1_000_000L / fps).toLong() }
 
-    /** HOLD a개, 등반자(POSE/INTERP/BOX 섞임) b개, HOLD c개 */
-    private fun source(a: Int, b: Int, c: Int) =
-        IntArray(a) { HOLD } + IntArray(b) { listOf(POSE, INTERP, BOX)[it % 3] } + IntArray(c) { HOLD }
+    /**
+     * 가짜 등반 영상(1000×1000, 30fps). 구간마다 몸 박스 위쪽(손 끝) 높이를 from→to로 옮긴다(화면 높이 비율).
+     * 등반자 몸 높이는 0.3, 사람 없는 구간은 HOLD. near면 카메라 바로 앞을 지나는 사람(크고 화면 아래에 걸림).
+     */
+    private class Phase(val seconds: Double, val from: Double, val to: Double, val visible: Boolean = true, val near: Boolean = false)
+    private class Clip(val src: IntArray, val pts: LongArray, val body: Array<DoubleArray>, val track: Array<DoubleArray>) {
+        fun suggest() = Trim.suggest(src, pts, body, track, SIZE, SIZE)
+        fun us(seconds: Double) = (seconds * 1_000_000).toLong()
+    }
+    private fun clip(vararg phases: Phase): Clip {
+        val src = ArrayList<Int>(); val body = ArrayList<DoubleArray>(); val track = ArrayList<DoubleArray>()
+        for (ph in phases) {
+            val n = (ph.seconds * fps).toInt()
+            for (k in 0 until n) {
+                val top = (ph.from + (ph.to - ph.from) * k / n) * SIZE
+                val (h, x0) = if (ph.near) 0.9 * SIZE to 0.2 * SIZE else 0.3 * SIZE to 0.45 * SIZE
+                src += if (!ph.visible) HOLD else listOf(POSE, INTERP, INTERP)[k % 3]
+                body += doubleArrayOf(x0, top, x0 + 0.1 * SIZE, top + h)
+                track += doubleArrayOf(x0 + 0.05 * SIZE, top + 0.12 * SIZE)
+            }
+        }
+        return Clip(src.toIntArray(), pts(src.size), body.toTypedArray(), track.toTypedArray())
+    }
+    private fun assertNear(expectedUs: Long, actualUs: Long, tolUs: Long = 150_000L) =
+        assertTrue("기대 ${expectedUs / 1e6}s, 실제 ${actualUs / 1e6}s", kotlin.math.abs(expectedUs - actualUs) <= tolUs)
 
     @Test
-    fun suggestsVisibleSpanWithPads() {
-        val src = source(300, 600, 300) // 0~10s 없음, 10~30s 등반자, 30~40s 없음
-        val p = pts(src.size)
-        val w = Trim.suggest(src, p)
-        assertEquals(TrimWindow(p[300] - 1_000_000L, p[899] + 1_500_000L), w) // 앞 1.0s, 뒤 1.5s 여유
+    fun startsWhenTheClimberFirstAppears() {
+        // 사용자 요청: 시작은 등반자가 처음 잡힌 순간(앞 여유 없음)
+        val c = clip(Phase(3.0, 0.6, 0.6, visible = false), Phase(10.0, 0.6, 0.2), Phase(0.5, 0.2, 0.65), Phase(3.0, 0.65, 0.65))
+        assertEquals(c.pts[90], c.suggest().startUs)
     }
 
     @Test
-    fun padsAreClampedToVideo() {
-        val src = source(10, 1000, 5)
-        val p = pts(src.size)
-        assertEquals(TrimWindow(0L, p.last()), Trim.suggest(src, p))
+    fun endsOneSecondAfterTheTopWhenTheClimberDownclimbs() {
+        // 탑(0.2)에서 천천히 내려옴: 탑 근처(0.1 안)를 마지막으로 벗어나는 순간 + 1초에서 끝 — 내려오는 장면은 자른다
+        val c = clip(Phase(10.0, 0.6, 0.2), Phase(8.0, 0.2, 0.6), Phase(3.0, 0.6, 0.6))
+        assertNear(c.us(10.0 + 2.0 + 1.0), c.suggest().endUs)
+    }
+
+    @Test
+    fun fallRightAfterTheTopKeepsTheLanding() {
+        // 사용자 선택: 탑 바로 뒤에 떨어지면 착지 + 1초까지
+        val c = clip(Phase(10.0, 0.6, 0.2), Phase(0.6, 0.2, 0.65), Phase(4.0, 0.65, 0.65))
+        assertNear(c.us(10.6 + 1.0), c.suggest().endUs)
+    }
+
+    @Test
+    fun landingIsKeptWhenTrackingDropsOutDuringTheFall() {
+        // 떨어질 때는 흔들려 포즈가 끊기기 쉽다(리뷰 지적) — 끊긴 동안도 떨어지는 중으로 보고 착지 + 1초까지
+        val c = clip(Phase(10.0, 0.6, 0.2), Phase(0.2, 0.2, 0.3), Phase(0.4, 0.3, 0.6, visible = false), Phase(4.0, 0.6, 0.6))
+        assertNear(c.us(10.6 + 1.0), c.suggest().endUs, tolUs = 400_000L)
+    }
+
+    @Test
+    fun personWalkingPastTheCameraIsNotTheTop() {
+        // 내려와서 카메라 쪽으로 걸어 나오면 크게 찍혀 화면 위까지 닿는다 — 탑으로 치지 않는다
+        val c = clip(Phase(10.0, 0.6, 0.2), Phase(0.6, 0.2, 0.65), Phase(2.0, 0.65, 0.65), Phase(2.0, 0.0, 0.0, near = true))
+        assertNear(c.us(10.6 + 1.0), c.suggest().endUs)
+    }
+
+    @Test
+    fun traverseJustBelowTheTopIsKept() {
+        // 높이 올라간 뒤 탑 근처에서 옆으로 이어 가는 문제(20260705_140255) — 그 구간을 자르지 않는다
+        val c = clip(Phase(10.0, 0.6, 0.2), Phase(8.0, 0.28, 0.28), Phase(0.6, 0.28, 0.7), Phase(3.0, 0.7, 0.7))
+        assertNear(c.us(18.6 + 1.0), c.suggest().endUs)
+    }
+
+    @Test
+    fun endIsClampedToTheVideo() {
+        val c = clip(Phase(10.0, 0.6, 0.2), Phase(0.5, 0.2, 0.2))
+        assertEquals(c.pts.last(), c.suggest().endUs)
     }
 
     @Test
     fun noClimberMeansWholeVideo() {
-        val src = IntArray(100) { HOLD }
-        val p = pts(100)
-        assertEquals(TrimWindow(0L, p.last()), Trim.suggest(src, p))
+        val c = clip(Phase(5.0, 0.5, 0.5, visible = false))
+        assertEquals(TrimWindow(0L, c.pts.last()), c.suggest())
     }
 
     @Test
     fun tooShortSpanFallsBackToWholeVideo() {
-        val src = source(300, 30, 300) // 등반자 1초 — 오검출 가능성이 커 자르지 않는다
-        val p = pts(src.size)
-        assertEquals(TrimWindow(0L, p.last()), Trim.suggest(src, p))
+        // 등반자 1초 — 오검출 가능성이 커 자르지 않는다
+        val c = clip(Phase(10.0, 0.5, 0.5, visible = false), Phase(1.0, 0.5, 0.5), Phase(10.0, 0.5, 0.5, visible = false))
+        assertEquals(TrimWindow(0L, c.pts.last()), c.suggest())
     }
 
     @Test

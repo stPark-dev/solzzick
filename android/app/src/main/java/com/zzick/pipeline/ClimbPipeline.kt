@@ -70,8 +70,8 @@ class Analysis(
     val firstPtsUs get() = result.ptsUs.first()
     val lastPtsUs get() = result.ptsUs.last()
 
-    /** 등반자가 보이는 구간 + 여유 — 사용자가 손잡이로 조정하기 전 기본값. */
-    fun suggestTrim(): TrimWindow = Trim.suggest(result.source, result.ptsUs)
+    /** 등반자가 처음 잡힌 순간 ~ 탑 + 1초 — 사용자가 손잡이로 조정하기 전 기본값. */
+    fun suggestTrim(): TrimWindow = Trim.suggest(result.source, result.ptsUs, result.body, result.track, srcW, srcH)
 }
 
 /** MVP 파이프라인: 분석(디코드 + 포즈/검출 + 트랙 합치기) → 가상 카메라 경로 → Media3 렌더. */
