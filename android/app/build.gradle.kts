@@ -14,8 +14,8 @@ android {
         applicationId = "com.zzick"
         minSdk = 29
         targetSdk = 35
-        versionCode = 23
-        versionName = "0.4.12"
+        versionCode = 24
+        versionName = "0.4.13"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         manifestPlaceholders["appLabel"] = "솔찍"
     }
