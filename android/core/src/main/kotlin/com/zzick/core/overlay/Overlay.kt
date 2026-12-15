@@ -45,6 +45,7 @@ data class OverlayInfo(
     val grade: Grade? = null,
     val corner: Corner = Corner.BOTTOM_LEFT,
     val gradeText: String = "", // 색 대신 문구로 된 난이도(예: U-15-9, 사용자 요청). grade와 함께 쓰지 않는다
+    val intro: Intro = Intro(), // 처음 3초 "⚫×5 🔴×6"(사용자 요청)
 ) {
     /** 표시할 한 줄("❤️ 더클라임 강남 · 2026.10.11", "U-15-9 · 더클라임 강남"). 표시할 게 없으면 null. */
     fun text(captureDate: LocalDate?): String? =

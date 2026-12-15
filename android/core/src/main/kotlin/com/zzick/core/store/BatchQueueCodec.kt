@@ -6,6 +6,10 @@ import com.zzick.core.batch.BatchQueue
 import com.zzick.core.batch.Stage
 import com.zzick.core.overlay.Corner
 import com.zzick.core.overlay.Grade
+import com.zzick.core.overlay.Intro
+import com.zzick.core.overlay.IntroCount
+import com.zzick.core.overlay.IntroFont
+import com.zzick.core.overlay.IntroShape
 import com.zzick.core.overlay.OverlayInfo
 import com.zzick.core.trim.TrimWindow
 import com.zzick.core.vcam.AspectRatio
@@ -24,8 +28,9 @@ object BatchQueueCodec {
      * 3: 작업(BatchJob) — 공통 설정이 작업마다. 1·2는 목록 전체를 "이전 작업" 하나로 읽는다.
      * 4: 표시 구석(Corner). 3 이하는 왼쪽 아래.
      * 5: 문구로 된 난이도(gradeText). 4 이하는 없음.
+     * 6: 인트로(Intro). 5 이하는 없음(꺼짐).
      */
-    private const val VERSION = 5
+    private const val VERSION = 6
     const val PREVIOUS_JOB_NAME = "이전 작업"
 
     fun write(q: BatchQueue<*>, out: OutputStream) {
@@ -98,6 +103,21 @@ object BatchQueueCodec {
         writeUTF(s.overlay.gym); writeBoolean(s.overlay.showDate); writeOptional(s.overlay.grade) { writeUTF(it.name) }
         writeUTF(s.overlay.corner.name)
         writeUTF(s.overlay.gradeText)
+        writeIntro(s.overlay.intro)
+    }
+
+    private fun DataOutputStream.writeIntro(i: Intro) {
+        writeBoolean(i.enabled)
+        writeInt(i.counts.size)
+        for (c in i.counts) { writeUTF(c.grade.name); writeInt(c.count) }
+        writeUTF(i.shape.name); writeUTF(i.font.name)
+        writeDouble(i.x); writeDouble(i.y); writeDouble(i.scale)
+    }
+
+    private fun DataInputStream.readIntro(): Intro {
+        val enabled = readBoolean()
+        val counts = List(readInt()) { IntroCount(Grade.valueOf(readUTF()), readInt()) }
+        return Intro(enabled, counts, IntroShape.valueOf(readUTF()), IntroFont.valueOf(readUTF()), readDouble(), readDouble(), readDouble())
     }
 
     private fun DataInputStream.readSettings(version: Int): EditSettings {
@@ -105,6 +125,7 @@ object BatchQueueCodec {
         if (version < 2) return base
         val overlay = OverlayInfo(readUTF(), readBoolean(), readOptional { Grade.valueOf(readUTF()) })
         val cornered = if (version < 4) overlay else overlay.copy(corner = Corner.valueOf(readUTF()))
-        return base.copy(overlay = if (version < 5) cornered else cornered.copy(gradeText = readUTF()))
+        val texted = if (version < 5) cornered else cornered.copy(gradeText = readUTF())
+        return base.copy(overlay = if (version < 6) texted else texted.copy(intro = readIntro()))
     }
 }

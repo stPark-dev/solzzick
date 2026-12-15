@@ -51,6 +51,7 @@ import com.zzick.core.batch.BatchJob
 import com.zzick.core.batch.BatchQueue
 import com.zzick.core.batch.Stage
 import com.zzick.core.overlay.Grade
+import com.zzick.core.overlay.OverlayInfo
 import com.zzick.core.store.BatchQueueCodec
 import com.zzick.core.tracking.pickBox
 import com.zzick.core.trim.TrimWindow
@@ -357,8 +358,8 @@ private fun EditInBatch(processor: BatchProcessor, q: BatchQueue<Analysis>, item
     BackHandler(onBack = onDone)
     val analysis = item.analysis ?: return onDone()
     val settings = q.settingsFor(item.id)
-    // 설정이 바뀔 때만 경로를 다시 계산(분석 결과 재사용)
-    val path by produceState<Array<DoubleArray>?>(null, analysis, settings) {
+    // 카메라 설정이 바뀔 때만 경로를 다시 계산(분석 결과 재사용). 영상에 표시·인트로만 바뀌면 그대로
+    val path by produceState<Array<DoubleArray>?>(null, analysis, settings.copy(overlay = OverlayInfo())) {
         value = withContext(Dispatchers.Default) {
             VirtualCamera.solvePath(analysis.result.track, analysis.fps, analysis.srcW, analysis.srcH, settings.toParams(), analysis.result.body)
         }

@@ -57,6 +57,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import com.zzick.core.quality.QualityIssue
 import com.zzick.core.quality.SourceQuality
 import com.zzick.core.render.FrameIndexMap
+import com.zzick.core.overlay.Intro
 import com.zzick.core.render.PreviewTransform
 import com.zzick.core.vcam.AspectRatio
 import com.zzick.core.vcam.EditSettings
@@ -85,10 +86,18 @@ class EditModel(
 
 @UnstableApi
 @Composable
-private fun LivePreview(s: EditModel, modifier: Modifier) {
+private fun LivePreview(s: EditModel, onSettingsChange: (EditSettings) -> Unit, modifier: Modifier) {
     val context = LocalContext.current
     val latest = rememberUpdatedState(s)
     val player = remember { ExoPlayer.Builder(context).build().apply { repeatMode = Player.REPEAT_MODE_ONE; volume = 0f } }
+    // 구간 처음 3초가 지났는지(인트로를 그동안만 진하게). 인트로가 있을 때만 재생 위치를 본다
+    val introShown = s.settings.overlay.intro.shown
+    val pastIntro by produceState(false, player, introShown) {
+        while (introShown) {
+            value = player.currentPosition >= Intro.DURATION_US / 1000
+            delay(100)
+        }
+    }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val textureView = remember { TextureView(context) }
     DisposableEffect(Unit) {
@@ -148,6 +157,11 @@ private fun LivePreview(s: EditModel, modifier: Modifier) {
             // 폭·높이 중 모자란 쪽에 맞춰 비율 유지(세로 공간이 부족해도 찌그러지지 않게)
             AndroidView({ textureView }, Modifier.aspectRatio(s.settings.aspect.aspect.toFloat()).clipToBounds())
             mark?.let { Image(it.asImageBitmap(), contentDescription = overlay.text(captureDate), Modifier.matchParentSize(), contentScale = ContentScale.FillBounds) }
+            // 인트로: 처음 3초는 결과처럼, 그 뒤엔 흐리게(옮길 수 있게)
+            val (outW, outH) = VirtualCamera.outputSize(s.settings.toParams())
+            IntroLayer(overlay.intro, outW, outH, faint = pastIntro, Modifier.matchParentSize()) {
+                onSettingsChange(s.settings.copy(overlay = overlay.copy(intro = it)))
+            }
         }
         PlayerSeekBar(player, durationMs = s.window.durationUs / 1000)
     }
@@ -163,7 +177,7 @@ fun ColumnScope.EditPanel(
     buttons: @Composable RowScope.() -> Unit,
 ) {
     val previewWidth = if (s.settings.aspect == AspectRatio.R16x9) 1f else 0.62f
-    LivePreview(s, Modifier.fillMaxWidth(previewWidth).weight(1f, fill = false))
+    LivePreview(s, onSettingsChange, Modifier.fillMaxWidth(previewWidth).weight(1f, fill = false))
 
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("구간 ${fmt(s.window.startUs)} – ${fmt(s.window.endUs)}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
@@ -227,6 +241,7 @@ fun SettingsControls(settings: EditSettings, onChange: (EditSettings) -> Unit) {
         }
     }
     OverlaySection(settings.overlay) { onChange(settings.copy(overlay = it)) }
+    IntroSection(settings.overlay.intro) { onChange(settings.copy(overlay = settings.overlay.copy(intro = it))) }
 }
 
 @UnstableApi
@@ -240,7 +255,7 @@ fun ColumnScope.EditScreen(s: EditorState.Edit, vm: EditorViewModel) {
 }
 
 @Composable
-private fun LabeledSlider(label: String, value: String, v: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit) {
+internal fun LabeledSlider(label: String, value: String, v: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.width(52.dp), fontWeight = FontWeight.Bold)
         Slider(

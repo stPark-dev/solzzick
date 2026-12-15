@@ -19,7 +19,7 @@ import kotlin.math.min
  */
 object OverlayImage {
     /** 0..1 상자 안의 하트 */
-    private val HEART = Path().apply {
+    internal val HEART = Path().apply {
         moveTo(0.5f, 0.3f)
         cubicTo(0.5f, 0.27f, 0.45f, 0.15f, 0.25f, 0.15f)
         cubicTo(0f, 0.15f, 0f, 0.4f, 0f, 0.4f)

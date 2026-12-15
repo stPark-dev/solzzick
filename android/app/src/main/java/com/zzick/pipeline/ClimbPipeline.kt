@@ -12,6 +12,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.BitmapOverlay
 import androidx.media3.effect.OverlayEffect
+import androidx.media3.effect.OverlaySettings
 import androidx.media3.effect.TextureOverlay
 import com.google.common.collect.ImmutableList
 import androidx.media3.transformer.Composition
@@ -27,6 +28,7 @@ import com.zzick.core.analysis.AnalysisResult
 import com.zzick.core.analysis.Analyzer
 import com.zzick.core.analysis.SampleReport
 import com.zzick.core.overlay.CaptureDate
+import com.zzick.core.overlay.IntroClock
 import com.zzick.core.overlay.OverlayInfo
 import com.zzick.core.quality.SourceInfo
 import com.zzick.core.store.OutputName
@@ -224,6 +226,7 @@ class ClimbPipeline(private val context: Context) {
         val mark = withContext(Dispatchers.IO) {
             OverlayImage.render(overlay.grade, overlay.words(if (overlay.showDate) captureDate(uri) else null), outW, outH, overlay.corner)
         }
+        val intro = withContext(Dispatchers.IO) { IntroImage.frame(context, overlay.intro, outW, outH) }
         val window = trim ?: TrimWindow(analysis.firstPtsUs, analysis.lastPtsUs)
         val effect = CropEffect(path, analysis.result.ptsUs, window.startUs, analysis.srcW, analysis.srcH, outW, outH)
         val clip = MediaItem.ClippingConfiguration.Builder()
@@ -232,7 +235,7 @@ class ClimbPipeline(private val context: Context) {
             .build()
         val media = MediaItem.Builder().setUri(uri).setClippingConfiguration(clip).build()
         val item = EditedMediaItem.Builder(media)
-            .setEffects(Effects(emptyList(), listOfNotNull(effect, mark?.let { OverlayEffect(ImmutableList.of<TextureOverlay>(BitmapOverlay.createStaticBitmapOverlay(it))) })))
+            .setEffects(Effects(emptyList(), listOfNotNull(effect, overlays(mark, intro))))
             .build()
         withContext(Dispatchers.Main) {
             suspendCancellableCoroutine { cont ->
@@ -272,5 +275,23 @@ class ClimbPipeline(private val context: Context) {
                 handler.post(poll)
             }
         }
+    }
+
+    /** 구석 표시(계속)와 인트로(처음 3초만). 둘 다 없으면 null. */
+    private fun overlays(mark: Bitmap?, intro: Bitmap?): OverlayEffect? {
+        val list = listOfNotNull<TextureOverlay>(mark?.let { BitmapOverlay.createStaticBitmapOverlay(it) }, intro?.let { IntroOverlay(it) })
+        return if (list.isEmpty()) null else OverlayEffect(ImmutableList.copyOf(list))
+    }
+
+    /** 첫 프레임부터 3초 동안만 보이는 그림(IntroClock). */
+    private class IntroOverlay(private val bitmap: Bitmap) : BitmapOverlay() {
+        private val clock = IntroClock()
+        private val shown = OverlaySettings.Builder().setAlphaScale(1f).build()
+        private val hidden = OverlaySettings.Builder().setAlphaScale(0f).build()
+
+        override fun getBitmap(presentationTimeUs: Long): Bitmap = bitmap
+
+        override fun getOverlaySettings(presentationTimeUs: Long): OverlaySettings =
+            if (clock.alphaAt(presentationTimeUs) > 0f) shown else hidden
     }
 }
