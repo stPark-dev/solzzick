@@ -34,6 +34,18 @@ class IntroTest {
         assertTrue(counted.copy(enabled = true).shown)
     }
 
+    /** 사용자 피드백: 켜기만 하고 난이도가 없으면 아무것도 안 보여 헷갈린다 — 켜면 검정 1개로 바로 보이게. */
+    @Test
+    fun turningOnWithNothingCountedStartsWithOneGrade() {
+        val on = Intro().turnedOn(true)
+        assertTrue(on.shown)
+        assertEquals(listOf(IntroCount(Grade.BLACK, 1)), on.counts)
+        val kept = Intro().withCount(Grade.RED, 6).turnedOn(true)
+        assertEquals("센 게 있으면 그대로", listOf(IntroCount(Grade.RED, 6)), kept.counts)
+        assertFalse(kept.turnedOn(false).enabled)
+        assertEquals("끄면 개수는 남긴다", kept.counts, kept.turnedOn(false).counts)
+    }
+
     @Test
     fun countsKeepTheOrderTheyWereAddedIn() {
         val i = Intro().withCount(Grade.BLACK, 5).withCount(Grade.RED, 6).withCount(Grade.BLACK, 7)

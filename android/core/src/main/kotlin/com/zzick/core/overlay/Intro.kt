@@ -43,6 +43,9 @@ data class Intro(
         return copy(counts = updated.toList())
     }
 
+    /** 켜고 끄기. 센 게 없이 켜면 검정 1개로 시작해 바로 보이게(사용자 피드백). 끄면 개수는 남긴다. */
+    fun turnedOn(on: Boolean) = copy(enabled = on, counts = if (on && counts.isEmpty()) listOf(IntroCount(Grade.BLACK, 1)) else counts)
+
     fun movedBy(dx: Double, dy: Double) = copy(x = (x + dx).coerceIn(0.0, 1.0), y = (y + dy).coerceIn(0.0, 1.0))
 
     fun scaledBy(f: Double) = copy(scale = (scale * f).coerceIn(MIN_SCALE, MAX_SCALE))

@@ -44,7 +44,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -109,14 +108,14 @@ fun IntroSection(intro: Intro, onChange: (Intro) -> Unit) {
 fun IntroControls(intro: Intro, onChange: (Intro) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
-            Modifier.fillMaxWidth().toggleable(intro.enabled, role = Role.Switch) { onChange(intro.copy(enabled = it)) }.testTag("introEnabled"),
+            Modifier.fillMaxWidth().toggleable(intro.enabled, role = Role.Switch) { onChange(intro.turnedOn(it)) }.testTag("introEnabled"),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("이 영상에 넣기", Modifier.weight(1f), fontWeight = FontWeight.Bold)
             Switch(checked = intro.enabled, onCheckedChange = null)
         }
         if (intro.enabled && intro.counts.isEmpty()) {
-            Text("아래에서 난이도를 하나 이상 추가하면 들어가요.", style = MaterialTheme.typography.bodySmall, color = Brand.InkSoft)
+            Text("난이도를 하나 이상 추가해야 들어가요.", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = Brand.Orange)
         }
         for (c in intro.counts) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -127,7 +126,7 @@ fun IntroControls(intro: Intro, onChange: (Intro) -> Unit) {
                 StepButton("+", "${c.grade.label} 하나 더", "introPlus_${c.grade.name}") { onChange(intro.withCount(c.grade, c.count + 1)) }
             }
         }
-        Text("난이도 추가", style = MaterialTheme.typography.bodySmall, color = Brand.InkSoft)
+        Text("색을 눌러 난이도 추가", style = MaterialTheme.typography.bodySmall, color = Brand.InkSoft)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             for (g in Grade.entries.filter { intro.countOf(it) == 0 }) {
                 Box(
@@ -195,10 +194,10 @@ fun GradeIcon(grade: Grade, shape: IntroShape, size: Dp) {
 /**
  * 미리보기 위의 인트로: 결과와 같은 그림을 같은 자리에. 한 손가락으로 끌면 옮기고, 두 손가락으로 벌리면 커진다(사용자 요청).
  * 움직이는 동안은 화면에서만 따라가고 손을 떼면 한 번에 반영한다(설정 저장이 매 프레임 일어나지 않게).
- * @param faint 처음 3초가 지난 뒤 — 결과에는 없지만 옮길 수 있게 흐리게 보인다.
+ * @param hidden 처음 3초가 지난 뒤 — 결과처럼 사라지고, 누르고 있는 동안만 보여 옮길 수 있다(사용자 피드백).
  */
 @Composable
-fun IntroLayer(intro: Intro, outW: Int, outH: Int, faint: Boolean, modifier: Modifier = Modifier.fillMaxSize(), onChange: (Intro) -> Unit) {
+fun IntroLayer(intro: Intro, outW: Int, outH: Int, hidden: Boolean, modifier: Modifier = Modifier.fillMaxSize(), onChange: (Intro) -> Unit) {
     if (!intro.shown) return
     val context = LocalContext.current
     val current by rememberUpdatedState(intro)
@@ -211,10 +210,12 @@ fun IntroLayer(intro: Intro, outW: Int, outH: Int, faint: Boolean, modifier: Mod
     }
     var drag by remember { mutableStateOf(Offset.Zero) }
     var zoom by remember { mutableFloatStateOf(1f) }
+    var touching by remember { mutableStateOf(false) }
     BoxWithConstraints(
         modifier.pointerInput(outW, outH) {
             awaitEachGesture {
                 awaitFirstDown(requireUnconsumed = false)
+                touching = true
                 do {
                     val event = awaitPointerEvent()
                     val pan = event.calculatePan()
@@ -225,6 +226,7 @@ fun IntroLayer(intro: Intro, outW: Int, outH: Int, faint: Boolean, modifier: Mod
                         event.changes.forEach { if (it.positionChanged()) it.consume() }
                     }
                 } while (event.changes.any { it.pressed })
+                touching = false
                 val shown = drawn
                 if ((drag != Offset.Zero || zoom != 1f) && shown != null) {
                     val next = current.movedBy(drag.x / size.width.toDouble(), drag.y / size.height.toDouble()).scaledBy(zoom.toDouble())
@@ -237,6 +239,7 @@ fun IntroLayer(intro: Intro, outW: Int, outH: Int, faint: Boolean, modifier: Mod
             }
         }.testTag("introLayer"),
     ) {
+        if (hidden && !touching) return@BoxWithConstraints
         val (bmp, drawnScale) = drawn ?: return@BoxWithConstraints
         val live = current.movedBy(drag.x / constraints.maxWidth.toDouble(), drag.y / constraints.maxHeight.toDouble()).scaledBy(zoom.toDouble())
         val k = constraints.maxWidth / outW.toDouble() // 미리보기 px / 출력 px
@@ -247,8 +250,7 @@ fun IntroLayer(intro: Intro, outW: Int, outH: Int, faint: Boolean, modifier: Mod
         Image(
             bmp.asImageBitmap(), contentDescription = "인트로",
             modifier = Modifier.offset { IntOffset((left * k).roundToInt(), (top * k).roundToInt()) }
-                .size(with(density) { (bw * k).toFloat().toDp() }, with(density) { (bh * k).toFloat().toDp() })
-                .alpha(if (faint) 0.35f else 1f),
+                .size(with(density) { (bw * k).toFloat().toDp() }, with(density) { (bh * k).toFloat().toDp() }),
             contentScale = ContentScale.FillBounds,
         )
     }

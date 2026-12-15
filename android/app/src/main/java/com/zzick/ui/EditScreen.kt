@@ -90,7 +90,7 @@ private fun LivePreview(s: EditModel, onSettingsChange: (EditSettings) -> Unit, 
     val context = LocalContext.current
     val latest = rememberUpdatedState(s)
     val player = remember { ExoPlayer.Builder(context).build().apply { repeatMode = Player.REPEAT_MODE_ONE; volume = 0f } }
-    // 구간 처음 3초가 지났는지(인트로를 그동안만 진하게). 인트로가 있을 때만 재생 위치를 본다
+    // 구간 처음 3초가 지났는지(인트로를 그동안만 보인다). 인트로가 있을 때만 재생 위치를 본다
     val introShown = s.settings.overlay.intro.shown
     val pastIntro by produceState(false, player, introShown) {
         while (introShown) {
@@ -157,9 +157,9 @@ private fun LivePreview(s: EditModel, onSettingsChange: (EditSettings) -> Unit, 
             // 폭·높이 중 모자란 쪽에 맞춰 비율 유지(세로 공간이 부족해도 찌그러지지 않게)
             AndroidView({ textureView }, Modifier.aspectRatio(s.settings.aspect.aspect.toFloat()).clipToBounds())
             mark?.let { Image(it.asImageBitmap(), contentDescription = overlay.text(captureDate), Modifier.matchParentSize(), contentScale = ContentScale.FillBounds) }
-            // 인트로: 처음 3초는 결과처럼, 그 뒤엔 흐리게(옮길 수 있게)
+            // 인트로: 결과처럼 처음 3초만. 그 뒤엔 누르고 있는 동안만 보여 옮길 수 있다
             val (outW, outH) = VirtualCamera.outputSize(s.settings.toParams())
-            IntroLayer(overlay.intro, outW, outH, faint = pastIntro, Modifier.matchParentSize()) {
+            IntroLayer(overlay.intro, outW, outH, hidden = pastIntro, Modifier.matchParentSize()) {
                 onSettingsChange(s.settings.copy(overlay = overlay.copy(intro = it)))
             }
         }

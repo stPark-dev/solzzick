@@ -14,7 +14,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
@@ -144,11 +147,11 @@ class IntroTest {
     fun controlsTurnOnCountShapeAndFont() {
         var intro by mutableStateOf(Intro())
         compose.setContent { IntroControls(intro) { intro = it } }
+        compose.onNodeWithText("색을 눌러 난이도 추가").assertExists()
         compose.onNodeWithTag("introEnabled").assertIsOff().performClick()
         compose.onNodeWithTag("introEnabled").assertIsOn()
         assertTrue(intro.enabled)
-        compose.onNodeWithTag("introAdd_BLACK").performClick()
-        assertEquals(1, intro.countOf(Grade.BLACK))
+        assertEquals("켜면 바로 보이게 검정 1개", 1, intro.countOf(Grade.BLACK))
         compose.onNodeWithTag("introPlus_BLACK").performClick()
         compose.onNodeWithTag("introPlus_BLACK").performClick()
         assertEquals(3, intro.countOf(Grade.BLACK))
@@ -164,12 +167,30 @@ class IntroTest {
         assertEquals(IntroFont.DISPLAY, intro.font)
     }
 
+    /** 사용자 피드백: 3초가 지나면 미리보기에서도 사라진다(결과와 같게). 누르고 있는 동안만 보여 옮길 수 있다. */
+    @Test
+    fun afterThreeSecondsIntroIsHiddenUntilTouched() {
+        var intro by mutableStateOf(on)
+        compose.setContent {
+            Box(Modifier.size(270.dp, 480.dp).testTag("preview")) { IntroLayer(intro, outW = 1080, outH = 1920, hidden = true) { intro = it } }
+        }
+        Thread.sleep(500) // 그림은 다른 스레드에서 그려진다 — 준비된 뒤에도 숨어 있어야 한다
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("인트로").assertDoesNotExist()
+        compose.onNodeWithTag("preview").performTouchInput { down(center) }
+        compose.waitUntil(2_000) { compose.onAllNodesWithContentDescription("인트로").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("preview").performTouchInput { moveBy(Offset(width * 0.2f, 0f)); up() }
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("인트로").assertDoesNotExist()
+        assertEquals("숨어 있어도 옮겨진다", 0.7, intro.x, 0.06)
+    }
+
     /** 사용자 요청: 미리보기에서 인트로를 끌어 옮기고 두 손가락으로 크기를 바꾼다. */
     @Test
     fun introIsMovedByDraggingAndResizedByPinching() {
         var intro by mutableStateOf(on)
         compose.setContent {
-            Box(Modifier.size(270.dp, 480.dp).testTag("preview")) { IntroLayer(intro, outW = 1080, outH = 1920, faint = false) { intro = it } }
+            Box(Modifier.size(270.dp, 480.dp).testTag("preview")) { IntroLayer(intro, outW = 1080, outH = 1920, hidden = false) { intro = it } }
         }
         compose.waitForIdle()
         compose.onNodeWithTag("preview").performTouchInput { swipe(center, center + Offset(width * 0.2f, height * 0.25f), 400) }
