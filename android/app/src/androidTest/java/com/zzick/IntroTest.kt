@@ -167,6 +167,22 @@ class IntroTest {
         assertEquals(IntroFont.DISPLAY, intro.font)
     }
 
+    /** 사용자 피드백(줄이 안 맞음): 개수는 −와 + 사이 가운데, 줄의 색 도형은 아래 추가용 도형과 같은 세로줄. */
+    @Test
+    fun countRowsAreAligned() {
+        val intro = Intro(enabled = true).withCount(Grade.BLACK, 5).withCount(Grade.RED, 99)
+        compose.setContent { IntroControls(intro) {} }
+        fun bounds(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        for (g in listOf(Grade.BLACK, Grade.RED)) {
+            val minus = bounds("introMinus_${g.name}")
+            val plus = bounds("introPlus_${g.name}")
+            val count = bounds("introCount_${g.name}")
+            assertEquals("$g 개수가 가운데", (minus.right + plus.left) / 2, count.center.x, 2f)
+        }
+        assertTrue("한 자리 숫자는 두 자리보다 좁게(칸이 아니라 글자 크기)", bounds("introCount_BLACK").width < bounds("introCount_RED").width)
+        assertEquals("줄의 색 도형과 추가용 도형이 같은 세로줄", bounds("introAdd_ORANGE").center.x, bounds("introIcon_BLACK").center.x, 2f)
+    }
+
     /** 사용자 피드백: 3초가 지나면 미리보기에서도 사라진다(결과와 같게). 누르고 있는 동안만 보여 옮길 수 있다. */
     @Test
     fun afterThreeSecondsIntroIsHiddenUntilTouched() {

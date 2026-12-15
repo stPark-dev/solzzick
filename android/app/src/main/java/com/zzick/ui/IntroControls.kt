@@ -119,10 +119,14 @@ fun IntroControls(intro: Intro, onChange: (Intro) -> Unit) {
         }
         for (c in intro.counts) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GradeIcon(c.grade, intro.shape, 28.dp)
+                // 아래 추가용 도형(38dp 칸)과 같은 세로줄에
+                Box(Modifier.size(38.dp).testTag("introIcon_${c.grade.name}"), contentAlignment = Alignment.Center) { GradeIcon(c.grade, intro.shape, 28.dp) }
                 Text(c.grade.label, Modifier.weight(1f))
                 StepButton("−", "${c.grade.label} 하나 빼기", "introMinus_${c.grade.name}") { onChange(intro.withCount(c.grade, c.count - 1)) }
-                Text("${c.count}", Modifier.width(32.dp).testTag("introCount_${c.grade.name}"), fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                // 한 자리든 두 자리든 −와 + 사이 가운데
+                Box(Modifier.width(36.dp), contentAlignment = Alignment.Center) {
+                    Text("${c.count}", Modifier.testTag("introCount_${c.grade.name}"), fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                }
                 StepButton("+", "${c.grade.label} 하나 더", "introPlus_${c.grade.name}") { onChange(intro.withCount(c.grade, c.count + 1)) }
             }
         }
